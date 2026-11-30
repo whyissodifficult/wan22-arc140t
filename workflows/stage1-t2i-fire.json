@@ -268,7 +268,7 @@
       },
       "widgets_values": [
         42,
-        "randomize",
+        "fixed",
         8,
         1.5,
         "euler",

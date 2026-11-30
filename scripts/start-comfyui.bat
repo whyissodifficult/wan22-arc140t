@@ -45,7 +45,8 @@ if not exist "%CF%\main.py" (
     pause & exit /b 1
 )
 
-netstat -ano | findstr ":%PORT%" | findstr LISTENING >nul
+REM exact match: ":8188 " as a column, not a substring of ":81880"
+netstat -ano | findstr /R /C:":%PORT% .*LISTENING" >nul
 if not errorlevel 1 (
     echo [ERROR] port %PORT% already in use. Run stop-comfyui.bat first.
     pause & exit /b 1

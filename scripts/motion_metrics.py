@@ -6,9 +6,11 @@ numbers quoted in README.md can be reproduced and checked by anyone.
 
 Metrics
 -------
-MM          mean over frame pairs of the 95th-percentile flow magnitude
-            (px/frame). Robust to large static areas: a mostly-still frame
-            with one moving object still reports the object's displacement.
+MM          mean over frame pairs of the top-5% flow magnitude, i.e. the
+            average of the largest 5% of pixel displacements (px/frame).
+            This is what upstream VBench computes (srt[-cut:].mean()), not
+            a single quantile point. Robust to large static areas: a mostly
+            still frame with one moving object still reports its displacement.
 MR          MM normalised by the short image side, in percent.
 MF          mean flow magnitude over all pixels (px/frame).
 MX          largest single-pixel flow magnitude seen in any frame pair.
@@ -24,8 +26,11 @@ Div         mean absolute flow divergence. High values mean local expansion
             or compression, i.e. object shape is changing.
 FrameDiff   mean absolute pixel difference between consecutive frames.
 GlobalShift mean magnitude of the frame-averaged flow vector (px/frame).
-DirCons     |mean flow vector| / mean |flow vector|. 1.0 = every pixel moves
-            the same way (clean pan/translation); near 0 = directions cancel.
+DirCons     |mean(per-frame mean flow vector)| divided by
+            mean(per-frame |mean flow vector|). 1.0 = the frame-average
+            direction is stable across the clip (clean pan); near 0 = the
+            frame-average vector changes direction or magnitude wildly.
+            NOT a per-pixel consistency measure.
 SignFlips   number of times the frame-averaged flow changes sign, per axis.
             A pure camera push flips ~0 times; a jittering clip flips often.
 
@@ -45,9 +50,9 @@ import sys
 import cv2
 import numpy as np
 
-VBNCH_FRAMES_PER_SAMPLE = 4.0 / 16.0  # VBench: round(4 * count / 16), NOT ceil
-VBNCH_THRESHOLD_COEFF = 6.0
-VBNCH_THRESHOLD_REF = 256.0
+VBENCH_FRAMES_PER_SAMPLE = 4.0 / 16.0  # VBench: round(4 * count / 16), NOT ceil
+VBENCH_THRESHOLD_COEFF = 6.0
+VBENCH_THRESHOLD_REF = 256.0
 
 
 def read_gray(path, sample_fps=8):
@@ -76,7 +81,7 @@ def compute(path, sample_fps=8):
     n = len(frames)
     h, w = frames[0].shape
     short = min(h, w)
-    tau = VBNCH_THRESHOLD_COEFF * short / VBNCH_THRESHOLD_REF
+    tau = VBENCH_THRESHOLD_COEFF * short / VBENCH_THRESHOLD_REF
 
     gx, gy = np.meshgrid(np.arange(w), np.arange(h))
     gx = gx.astype(np.float32)
@@ -112,6 +117,8 @@ def compute(path, sample_fps=8):
     mv = np.array(mv_list)
     gmag = np.hypot(mu, mv)
     mean_vec = np.array([mu.mean(), mv.mean()])
+    # numerator: magnitude of the clip-average vector
+    # denominator: mean over frames of |per-frame mean vector|
     dir_cons = float(np.linalg.norm(mean_vec) / max(1e-9, gmag.mean()))
 
     flips = int(np.sum(np.sign(mu[1:]) * np.sign(mu[:-1]) < 0))
@@ -120,7 +127,11 @@ def compute(path, sample_fps=8):
     mm = float(np.mean(p95s))
     pairs = len(p95s)
     active = int(sum(1 for v in p95s if v > tau))
-    need = int(round(VBNCH_FRAMES_PER_SAMPLE * n)) or 1
+    # Upstream check_move() compares count >= count_num with no floor, so a
+    # count_num of 0 always passes. Keep the same behaviour instead of
+    # clamping to 1 -- clamping would silently disagree with VBench on very
+    # short clips.
+    need = int(round(VBENCH_FRAMES_PER_SAMPLE * n))
 
     return {
         "file": path.split("\\")[-1].split("/")[-1],
