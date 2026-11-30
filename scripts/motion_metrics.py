@@ -13,8 +13,10 @@ MR          MM normalised by the short image side, in percent.
 MF          mean flow magnitude over all pixels (px/frame).
 MX          largest single-pixel flow magnitude seen in any frame pair.
 AR          share of frame pairs whose P95 exceeds the VBench threshold.
-VBench      pass/fail per VBench Dynamic Degree: needs ceil(4 * N/16) frames
-            above tau, where tau = 6.0 * min(H, W) / 256.
+VBench      pass/fail per VBench Dynamic Degree. VBench source
+            (vbench/dynamic_degree.py, set_params) uses
+            count_num = round(4 * count / 16) -- a rounding, not a ceiling.
+            Threshold is tau = 6.0 * min(H, W) / 256.
 WarpErr     mean L1 error (0-255) after warping frame t to t+1 with its own
             flow field. Low = structure preserved, high = the frame is being
             deformed rather than moved.
@@ -43,7 +45,7 @@ import sys
 import cv2
 import numpy as np
 
-VBNCH_FRAMES_PER_SAMPLE = 4.0 / 16.0  # 4 frames per 16-frame window
+VBNCH_FRAMES_PER_SAMPLE = 4.0 / 16.0  # VBench: round(4 * count / 16), NOT ceil
 VBNCH_THRESHOLD_COEFF = 6.0
 VBNCH_THRESHOLD_REF = 256.0
 
