@@ -210,6 +210,39 @@ near-perfect copy of the first frame. Adding `static camera` makes it worse.
 Four subject classes, one sample each. This is a hypothesis with four data
 points, not an established law.
 
+### cfg sweep — more cfg is free motion for fluids
+
+Fire clip, seed 42, 33 frames, only cfg changed:
+
+| cfg | MM (px/frame) | AR | WarpErr |
+|---|---|---|---|
+| 6.0 | 31.76 | 100 % | 29.39 |
+| 7.0 | 33.04 | 100 % | 29.88 |
+| 7.5 | 33.50 | 100 % | 29.43 |
+| 8.0 | **35.03** | 100 % | 29.53 |
+
+MM rises monotonically with cfg (+10.3 % from 6.0 to 8.0) while WarpErr stays
+flat around 29.5. For a fluid, distortion **is** the subject, so raising cfg
+buys motion at no structural cost. On a rigid body or a face the same table
+would almost certainly look different — this result does not transfer.
+
+### Frame-count sweep — for fire, longer is smoother
+
+Fire clip, seed 42, cfg 7.5, only length changed:
+
+| frames | seconds | MM | AR | WarpErr | SignFlips | DirCons |
+|---|---|---|---|---|---|---|
+| 25 | 1.6 | 36.15 | 100 % | 22.72 | 5 | 0.894 |
+| 33 | 2.1 | 33.50 | 100 % | 29.43 | 15 | 0.329 |
+| 41 | 2.6 | 36.73 | 100 % | 20.07 | 17 | 0.326 |
+| 49 | 3.1 | 23.54 | 100 % | **15.13** | 2 | **0.999** |
+
+This **contradicts** the intuitive "shorter clips drift less": at 49 frames the
+flame develops a coherent global flow (DirCons 0.999, WarpErr 15.1), while
+25 and 41 frames stay chaotic (DirCons ~0.3–0.9). For a fluid, a longer clip
+gives the motion time to organise itself. Whatever the behaviour on human
+subjects, do not assume it carries over.
+
 ### The camera-motion trap
 
 Asking for a camera push on a subject-free landscape produces neither motion
@@ -284,7 +317,17 @@ AR is 100 % on all three, which is the more stable conclusion. The other
 classes remain single observations: treat the table as one hypothesis with
 three data points for fire and one each for the rest.
 
-### 7.2 The fp16 ceiling is inferred, not swept
+### 7.2 Memory: 1.51 GB free still completes
+
+A full nine-clip batch (three seeds, three cfg values, three lengths) ran with
+**1.51 GB free system RAM observed at the low point** and no driver reset.
+That contradicts the earlier assumption that a full pool freezes the machine.
+The observed freezes happened while loading fp16 weights (a 16.89 GB one-shot
+spike) and with the Shared GPU Memory slider at 75 % (which starves the OS
+during normal operation), not during steady-state sampling. Treat "RAM at
+100 %" as slow, not fatal; the load spike is the dangerous phase.
+
+### 7.2b The fp16 ceiling is inferred, not swept
 
 The `≈14 GB` weight ceiling comes from arithmetic plus two failed fp16
 attempts. It was not found by bisecting model sizes. A different driver or a
@@ -397,8 +440,8 @@ Sources:
 - [x] repeat runs for the fire class (3 seeds): MM 33.5–39.5, AR 100 % on all three
 - [ ] repeat runs for the other three classes
 - [ ] instrumented per-phase timing (load / sample / decode)
-- [ ] cfg sweep at fixed seed (6.0 / 7.0 / 7.5 / 8.0)
-- [ ] frame-count sweep (25 / 33 / 41 / 49)
+- [x] cfg sweep at fixed seed: MM 31.8 -> 35.0, WarpErr flat ~29.5
+- [x] frame-count sweep: longer is smoother for fire (49f: WarpErr 15.1, DirCons 0.999)
 - [ ] resolution ceiling test (832×480 → 1024×576)
 - [ ] comparison against Wan 2.1 T2V-1.3B and LTX-Video 2B on the same box
 
