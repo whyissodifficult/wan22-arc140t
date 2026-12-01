@@ -333,15 +333,13 @@ The `≈14 GB` weight ceiling comes from arithmetic plus two failed fp16
 attempts. It was not found by bisecting model sizes. A different driver or a
 different background workload on the same machine could shift it.
 
-### 7.3 "90 s" is a cold-start wall time
+### 7.3 "90 s" is a cold-start wall time, not a sampling time
 
-The figure is **Run-to-file-on-disk on a cold ComfyUI process**, so it
-includes loading 12.61 GB of weights from disk, the 20-step sampling loop, and
-VAE decode. It is **not** instrumented per phase: no separate timings for
-load / sample / decode were captured, and no warm-run comparison was recorded.
-On UMA the load phase is a significant fraction of the total, so a warm run is
-expected to be substantially faster — but that was not measured and is not
-claimed here.
+The figure is **Run-to-file-on-disk on a cold ComfyUI process**: loading
+12.61 GB of weights from disk, the 20-step sampling loop and VAE decode,
+all in one number. **Per-phase timing was not measured** — no split between
+load, sample and decode was recorded. On UMA the load phase is a significant
+fraction of the total, so do not quote 90 s as a sampling speed.
 
 ### 7.4 WarpErr is not a quality score
 
@@ -439,7 +437,6 @@ Sources:
 - [x] Metric scripts published
 - [x] repeat runs for the fire class (3 seeds): MM 33.5–39.5, AR 100 % on all three
 - [ ] repeat runs for the other three classes
-- [ ] instrumented per-phase timing (load / sample / decode)
 - [x] cfg sweep at fixed seed: MM 31.8 -> 35.0, WarpErr flat ~29.5
 - [x] frame-count sweep: longer is smoother for fire (49f: WarpErr 15.1, DirCons 0.999)
 - [ ] resolution ceiling test (832×480 → 1024×576)
