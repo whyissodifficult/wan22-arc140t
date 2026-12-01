@@ -164,7 +164,7 @@ changed.** One clip per class: these are single observations, not means.
 
 | Subject | Type | MM (px/frame) | AR | WarpErr | Usable? |
 |---|---|---|---|---|---|
-| Fire | fluid | 34.50 | 100 % | 27.1 | yes — deformation is the subject |
+| Fire | fluid | **33.5 – 39.5** (3 seeds) | **100 %** (3/3) | 23.7 – 29.4 | yes — deformation is the subject |
 | Human, head turn | soft tissue | 10.38 | 40.6 % | 10.52 | marginal — anatomy drifts |
 | Landscape, camera push | no subject | 1.82 | 0 % | 6.66 | no — jitters in place |
 | Sphere rolling | rigid body | 0.35 | 0 % | 0.60 | no — near-static |
@@ -173,6 +173,30 @@ The "Usable?" column is a **judgement**, not a computed score. WarpErr for the
 fire clip is high because a flame has no canonical shape and *should* deform;
 comparing it directly against the rigid-body number is meaningless. The
 computed columns are MM, AR and WarpErr; the last column is interpretation.
+
+### Variance: three seeds, identical settings
+
+The fire clip was re-run at seeds 42, 43 and 44 with everything else fixed
+(832×480, 33 frames, 20 steps, cfg 7.5, same first frame):
+
+| seed | MM | AR | WarpErr | SignFlips | DirCons |
+|---|---|---|---|---|---|
+| 42 | 33.50 | 100 % | 29.43 | 15 | 0.329 |
+| 43 | 35.64 | 100 % | 23.74 | 0 | 0.985 |
+| 44 | 39.46 | 100 % | 24.47 | 2 | 0.999 |
+
+Two things follow:
+
+- **AR is stable at 100 % across all three seeds.** "The fire moves" is a
+  robust conclusion, not a single lucky draw.
+- **MM is not.** It ranges 33.5 – 39.5 (spread 17.8 %), and WarpErr ranges
+  23.7 – 29.4 (spread 20 %). Any single-run MM number quoted from this repo
+  should be read as "roughly 33–40", not as a precise value.
+
+An unexpected side effect: seeds 43 and 44 produce **coherent global motion**
+(DirCons ≈ 0.99, SignFlips ≈ 0) while seed 42 produces **chaotic local motion**
+(DirCons 0.33, SignFlips 15). Same settings, same first frame — the seed changes
+the *structure* of the motion, not just its magnitude.
 
 ### The rule these four points suggest
 
@@ -250,13 +274,15 @@ differently.
 
 Quoting a number from this repo without these caveats misrepresents it.
 
-### 7.1 One machine, one sample per class
+### 7.1 One machine, three seeds for the fire class
 
 Single machine, single GPU, single driver (`32.0.101.9175`), single PyTorch
-build, single seed per clip, **one clip per subject class**. There is no
-variance data, no confidence interval, and no repeat run. The tables show what
-this configuration produced once, not what the model does on average. Treat
-the motion table as four data points supporting a hypothesis.
+build. The fire class now has **three seeds** (42/43/44, identical settings);
+the other three classes still have one clip each. MM for fire spans 33.5 –
+39.5 (17.8 % spread), so single-run MM is not a precise value — report ranges.
+AR is 100 % on all three, which is the more stable conclusion. The other
+classes remain single observations: treat the table as one hypothesis with
+three data points for fire and one each for the rest.
 
 ### 7.2 The fp16 ceiling is inferred, not swept
 
@@ -368,7 +394,8 @@ Sources:
 - [x] model download + size verification scripts
 - [x] Motion metrics for four subject classes (one sample each)
 - [x] Metric scripts published
-- [ ] repeat runs per class to get variance
+- [x] repeat runs for the fire class (3 seeds): MM 33.5–39.5, AR 100 % on all three
+- [ ] repeat runs for the other three classes
 - [ ] instrumented per-phase timing (load / sample / decode)
 - [ ] cfg sweep at fixed seed (6.0 / 7.0 / 7.5 / 8.0)
 - [ ] frame-count sweep (25 / 33 / 41 / 49)
